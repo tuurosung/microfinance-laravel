@@ -1,25 +1,24 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Domain\Accounts\Http\Controllers;
 
-use App\Domain\CIFs\Services\CifService;
+use App\Domain\CIFs\Contracts\CifServiceInterface;
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
+use Illuminate\Contracts\View\View;
 
 class AddCifController extends Controller
 {
     public function __construct(
-        private CifService $cifService
-    ){}
+        private readonly CifServiceInterface $cifs,
+    ) {}
 
 
-    /**
-     * Handle the incoming request.
-     */
-    public function __invoke(Request $request)
+    public function __invoke(): View
     {
         return view('app.accounts.accounts.add-cif', [
-            'cifs' => $this->cifService->allCifs()
+            'cifs' => $this->cifs->allCifs(),
         ]);
     }
 }

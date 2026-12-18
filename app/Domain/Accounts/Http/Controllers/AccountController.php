@@ -1,102 +1,61 @@
 <?php
 
-declare (strict_types= 1);
+declare(strict_types=1);
 
 namespace App\Domain\Accounts\Http\Controllers;
 
+use App\Domain\Accounts\Contracts\AccountOpeningSessionInterface;
+use App\Domain\Accounts\Contracts\AccountServiceInterface;
+use App\Domain\Accounts\Enums\AccountMandateEnum;
+use App\Domain\Accounts\Enums\AccountTypeEnum;
 use App\Domain\Accounts\Http\Requests\StoreAccountRequest;
 use App\Domain\Accounts\Models\Account;
-use App\Domain\Accounts\Services\AccountService;
-use App\Domain\Transactions\Services\LedgerService;
-use App\Enums\Accounts\AccountMandateEnum;
-use App\Enums\Accounts\AccountTypeEnum;
+use App\Domain\Transactions\Contracts\LedgerInterface;
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Accounts\DepositAccounts\UpdateAccountRequest;
-use App\Services\Accounts\OpenAccountHandler;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 
 class AccountController extends Controller
 {
     public function __construct(
-        protected OpenAccountHandler $openAccountHandler,
-        protected AccountService $accountService,
-        private readonly LedgerService $ledgerService
-    ){}
+        private readonly AccountServiceInterface $accounts,
+        private readonly AccountOpeningSessionInterface $openingSession,
+        private readonly LedgerInterface $ledger,
+    ) {}
 
 
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
+    public function index(): View
     {
-        // TODO Defer to service for fetching records
-
-        $accounts = Account::customerFacing()->get();
-
         return view('app.accounts.index', [
-            'accounts'=> $accounts
+            'accounts' => $this->accounts->customerFacingAccounts(),
         ]);
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-        $accountOpeningSession = $this->openAccountHandler->createSession(auth()->id());
 
+    public function create(Request $request): View
+    {
         return view('app.accounts.accounts.create', [
             'accountTypes' => AccountTypeEnum::options(),
             'mandateTypes' => AccountMandateEnum::options(),
-            'accountOpeningSession' => $accountOpeningSession,
+            'accountOpeningSession' => $this->openingSession->createSession((string) $request->user()->id),
         ]);
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(StoreAccountRequest $request)
-    {
-        $data = $request->validated();
 
-        $this->accountService->open($data);
+    public function store(StoreAccountRequest $request): RedirectResponse
+    {
+        $this->accounts->open($request->toData());
 
         return redirect()->back()->with('success', 'Account created successfully.');
     }
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(Account $account)
-    {
-        $balances = $this->ledgerService->balances($account);
 
+    public function show(Account $account): View
+    {
         return view('app.accounts.accounts.view-account', [
-            "account" => $account,
-            "balances"=> $balances
+            'account' => $account,
+            'balances' => $this->ledger->balances($account),
         ]);
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(Account $account)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(UpdateAccountRequest $request, Account $account)
-    {
-        //
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(Account $account)
-    {
-        //
     }
 }

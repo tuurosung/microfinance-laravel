@@ -1,36 +1,30 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Domain\Accounts\Http\Controllers;
 
+use App\Domain\Accounts\Contracts\AccountOpeningSessionInterface;
 use App\Domain\Accounts\Http\Requests\StoreInitialAccountInformationRequest;
 use App\Http\Controllers\Controller;
-use App\Services\Accounts\OpenAccountHandler;
+use Illuminate\Http\RedirectResponse;
+use RuntimeException;
 
 class AccountInformationController extends Controller
 {
     public function __construct(
-        private OpenAccountHandler $openAccountHandler
-    ){}
+        private readonly AccountOpeningSessionInterface $openingSession,
+    ) {}
 
 
-    /**
-     * Handle the incoming request.
-     */
-    public function __invoke(StoreInitialAccountInformationRequest $request)
+    public function __invoke(StoreInitialAccountInformationRequest $request): RedirectResponse
     {
-       $data = $request->validated();
-       $userIdentifier = auth()->id();
-
-       try {
-            $this->openAccountHandler->storeAccountData($userIdentifier, $data);
-        } catch (\RuntimeException $exception) {
+        try {
+            $this->openingSession->storeAccountData((string) $request->user()->id, $request->toData());
+        } catch (RuntimeException $exception) {
             return back()->withErrors($exception->getMessage());
         }
 
-        // dd($this->openAccountHandler->getAccountData($userIdentifier)->toArray());
-        // return to_route('accounts.deposit-accounts.add-cifs');
-        return redirect()->route('accounts.add-cifs');
-
-
+        return redirect()->route('deposit-accounts.add-cifs');
     }
 }
