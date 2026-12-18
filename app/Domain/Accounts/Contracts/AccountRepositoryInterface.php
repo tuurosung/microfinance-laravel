@@ -1,20 +1,27 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Domain\Accounts\Contracts;
 
+use App\Domain\Accounts\DTOs\OpenAccountData;
+use App\Domain\Accounts\Enums\AccountTypeEnum;
 use App\Domain\Accounts\Models\Account;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Http\Request;
 
 interface AccountRepositoryInterface
 {
-
-    public function create(array $data): Account;
-    public function update(Account  $account, array $data): bool;
-    public function delete(Account $account): bool;
+    public function create(OpenAccountData $data, string $accountNumber, int $glAccountId): Account;
 
 
-    public function allAccounts(): Collection;
-    public function filterAccounts(Request $request): Collection;
+    /**
+     * The posting GL that accounts of this type sit under.
+     */
+    public function glAccountIdFor(AccountTypeEnum $type): int;
 
+
+    /**
+     * @return Collection<int, Account>
+     */
+    public function customerFacing(): Collection;
 }
