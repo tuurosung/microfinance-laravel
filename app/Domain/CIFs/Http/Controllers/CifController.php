@@ -1,87 +1,55 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Domain\CIFs\Http\Controllers;
 
+use App\Domain\CIFs\Contracts\CifServiceInterface;
+use App\Domain\CIFs\Enums\SexEnum;
+use App\Domain\CIFs\Enums\TitleEnum;
 use App\Domain\CIFs\Http\Requests\StoreCifRequest;
-use App\Domain\CIFs\Http\Requests\UpdateCifRequest;
 use App\Domain\CIFs\Models\Cif;
-use App\Domain\CIFs\Services\CifService;
-use App\Enums\Cif\SexOptions;
-use App\Enums\Cif\TitleOptionsEnum;
 use App\Http\Controllers\Controller;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
 
 class CifController extends Controller
 {
     public function __construct(
-        private CifService $cifService,
-        private Cif $cif,
-    ){}
+        private readonly CifServiceInterface $cifs,
+    ) {}
 
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
+
+    public function index(): View
     {
         return view('app.cif.index', [
-            'cifs' => $this->cifService->allCifs()
+            'cifs' => $this->cifs->allCifs(),
         ]);
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
+
+    public function create(): View
     {
         return view('app.cif.create', [
-            'sexOptions' => SexOptions::options(),
-            'titleOptions' => TitleOptionsEnum::options(),
+            'sexOptions' => SexEnum::options(),
+            'titleOptions' => TitleEnum::options(),
         ]);
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(StoreCifRequest $request)
-    {
-        $reference = $this->cifService->createNew(
-            $request->toData()
-        );
 
-        return redirect()->back()->with('success', "Customer File created successfully. {$reference}");
+    public function store(StoreCifRequest $request): RedirectResponse
+    {
+        $cifId = $this->cifs->createNew($request->toData());
+
+        return redirect()->back()->with('success', "Customer File created successfully. {$cifId}");
     }
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(Cif $cif)
+
+    public function show(Cif $cif): View
     {
         return view('app.cif.show', [
             'cif' => $cif,
-            'kyc' => $cif->kyc
+            'kyc' => $cif->kyc,
         ]);
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(Cif $cif)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(UpdateCifRequest $request, Cif $cif)
-    {
-        //
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(Cif $cif)
-    {
-        //
     }
 }
