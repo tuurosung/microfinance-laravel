@@ -4,7 +4,8 @@ declare(strict_types= 1);
 
 namespace App\Domain\Transactions\Services;
 
-use App\Concerns\Accounts\GuardCustomerAccounts;
+use App\Domain\Accounts\Contracts\AccountRepositoryInterface;
+use App\Domain\Accounts\Support\GuardCustomerAccounts;
 use App\Domain\Accounts\Models\Account;
 use App\Domain\Transactions\Contracts\GatewayManagerInterface;
 use App\Domain\Transactions\Contracts\LedgerInterface;
@@ -29,7 +30,8 @@ final class WithdrawalService implements WithdrawalServiceInterface
 
     public function __construct(
         private readonly LedgerInterface $ledger,
-        private readonly GatewayManagerInterface $gateway
+        private readonly GatewayManagerInterface $gateway,
+        private readonly AccountRepositoryInterface $accounts,
     ) {}
 
 
@@ -46,9 +48,17 @@ final class WithdrawalService implements WithdrawalServiceInterface
         }
 
 
-        $request = DB::transaction(function () use ($account, $withdrawalData): WithdrawalRequest {
+        // Resolve the till before the transaction: cashTill() is a plain read,
+        // and a plain read inside it would fix the snapshot before the locks.
+        $tillId = $withdrawalData->transactionChannel === TransactionChannelEnum::Counter
+            ? Account::cashTill()->account_id
+            : null;
 
-            $account = Account::with(['gl', 'cif'])->lockForUpdate()->findOrFail($account->account_id);
+        $request = DB::transaction(function () use ($account, $withdrawalData, $tillId): WithdrawalRequest {
+
+            // Customer and till in one locking query, in account_id order: the
+            // same order the ledger and deposits use, so they cannot deadlock.
+            $account = $this->accounts->lockForPosting(...array_filter([$account->account_id, $tillId]))[$account->account_id];
 
             $this->guardWithdrawable($account);
             $this->guardBalanceCoversWithdrawal($account, $withdrawalData->amountPesewas);

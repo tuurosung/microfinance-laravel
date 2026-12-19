@@ -4,41 +4,47 @@ declare(strict_types= 1);
 
 namespace App\Domain\Transactions\Services;
 
+use App\Domain\Accounts\Contracts\AccountRepositoryInterface;
+use App\Domain\Accounts\Enums\AccountStatusEnum;
 use App\Domain\Accounts\Models\Account;
 use App\Domain\Transactions\Contracts\LedgerInterface;
 use App\Domain\Transactions\Models\Transaction;
 use App\Domain\Transactions\Services\JournalEntry;
 use App\DTOs\Accounts\AccountBalances;
-use App\Enums\Accounts\GlTypeEnum;
+use App\Domain\Accounts\Enums\GlTypeEnum;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class LedgerService implements LedgerInterface
 {
+    public function __construct(
+        private readonly AccountRepositoryInterface $accounts,
+    ) {}
+
 
     public function post(JournalEntry $entry): string
     {
         return DB::transaction(function() use($entry): string {
 
-            $debit = Account::with("gl")->lockForUpdate()->findOrFail($entry->debitAccountId);
-            $credit = Account::with("gl")->lockForUpdate()->findOrFail($entry->creditAccountId);
+            $locked = $this->accounts->lockForPosting($entry->debitAccountId, $entry->creditAccountId);
+            $debit = $locked[$entry->debitAccountId];
+            $credit = $locked[$entry->creditAccountId];
 
-            $this->guardPostable($debit);
-            $this->guardPostable($credit);
-
-            Log::info("Postable checks passed");
-
-            $this->guardSufficientFunds($debit, $credit, $entry->amountPesewas);
-
+            // Idempotent: a retried post returns the original reference. This
+            // runs before the guards, so replaying a posting that emptied the
+            // account returns its reference rather than "insufficient balance".
             $idempotencyHash = $entry->idempotencyHash();
-
-            // Idempotent: a retried post returns the original reference.
             $existing = Transaction::where("idempotency_hash", $idempotencyHash)->first();
 
             if ($existing !== null) {
                 return $existing->reference;
             }
+
+            $this->guardPostable($debit);
+            $this->guardPostable($credit);
+
+            $this->guardSufficientFunds($debit, $credit, $entry->amountPesewas);
 
             $ref = (string) Str::uuid();
 
@@ -107,15 +113,13 @@ class LedgerService implements LedgerInterface
      */
     public function guardPostable(Account $account): void
     {
-        if (in_array($account->status, ['closed', 'suspended'], true)) {
+        if (in_array($account->status, [AccountStatusEnum::Closed, AccountStatusEnum::Suspended], true)) {
 
-            $error = "Account {$account->account_number} is {$account->status} and cannot be posted to";
+            $error = "Account {$account->account_number} is {$account->status->value} and cannot be posted to";
             Log::error($error);
             throw new \DomainException($error);
 
         }
-
-        Log::info("Account {$account->account_name} passed postable check");
     }
 
 

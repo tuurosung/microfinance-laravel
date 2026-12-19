@@ -2,7 +2,7 @@
 
 namespace App\Domain\Transactions\Services;
 
-use App\Concerns\Accounts\GuardCustomerAccounts;
+use App\Domain\Accounts\Support\GuardCustomerAccounts;
 use App\Domain\Accounts\Models\Account;
 use App\Domain\Transactions\Contracts\DepositServiceInterface;
 use App\Domain\Transactions\Contracts\GatewayManagerInterface;

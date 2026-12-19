@@ -122,6 +122,36 @@ final readonly class JournalEntry
 
 
     /**
+     * Money from one customer account to another inside the institution.
+     * Both are credit-normal liabilities: the source's balance falls, the
+     * destination's rises, and no asset account moves.
+     *
+     *   DR source customer liability · CR destination customer liability
+     */
+    public static function transfer(
+        string $sourceAccountId,
+        string $destinationAccountId,
+        int $amountPesewas,
+        string $narration,
+        string $idempotencyKey,
+        int $userId,
+        ?CarbonImmutable $valueDate = null,
+    ): self {
+        return new self(
+            debitAccountId: $sourceAccountId,
+            creditAccountId: $destinationAccountId,
+            amountPesewas: $amountPesewas,
+            transactionType: TransactionTypeEnum::Transfer,
+            narration: $narration,
+            idempotencyKey: $idempotencyKey,
+            userId: $userId,
+            channel: TransactionChannelEnum::Counter,
+            valueDate: $valueDate,
+        );
+    }
+
+
+    /**
      *   DR loan float · CR borrower account
      */
     public static function loanDisbursement(
