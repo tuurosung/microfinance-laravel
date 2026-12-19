@@ -8,8 +8,11 @@ use App\Domain\Accounts\Models\Account;
 use App\Domain\Transactions\Contracts\WithdrawalServiceInterface;
 use App\Domain\Transactions\Http\Requests\Deposits\StoreDepositRequest;
 use App\Domain\Transactions\Http\Requests\Withdrawals\StoreWithdrawalRequest;
+use App\Domain\Transactions\Models\Transaction;
+use App\Domain\Transactions\Models\WithdrawalRequest;
 use App\Domain\Transactions\Services\DepositService;
 use App\Enums\Transactions\TransactionChannelEnum;
+use App\Enums\Transactions\TransactionTypeEnum;
 use App\Enums\Transactions\WithdrawalRequestStatusEnum;
 use App\Http\Controllers\Controller;
 
@@ -20,6 +23,54 @@ class TransactionController extends Controller
         private readonly DepositService $depositService,
         private readonly WithdrawalServiceInterface $withdrawals
     ){}
+
+
+    public function deposits()
+    {
+        // TODO Defer to service for fetching records
+
+        $deposits = Transaction::with(['creditAccount', 'poster'])
+            ->where('type', TransactionTypeEnum::Deposit)
+            ->latest('created_at')
+            ->get();
+
+        return view('app.transactions.deposits', [
+            'deposits' => $deposits
+        ]);
+    }
+
+
+    public function withdrawals()
+    {
+        // TODO Defer to service for fetching records
+
+        $withdrawals = Transaction::with(['debitAccount', 'poster'])
+            ->where('type', TransactionTypeEnum::Withdrawal)
+            ->latest('created_at')
+            ->get();
+
+        return view('app.transactions.withdrawals', [
+            'withdrawals' => $withdrawals
+        ]);
+    }
+
+
+    public function pendingWithdrawals()
+    {
+        // TODO Defer to service for fetching records
+
+        $withdrawalRequests = WithdrawalRequest::with(['account', 'maker'])
+            ->whereIn('status', [
+                WithdrawalRequestStatusEnum::PendingApproval,
+                WithdrawalRequestStatusEnum::AwaitingGateway,
+            ])
+            ->oldest()
+            ->get();
+
+        return view('app.transactions.pending-withdrawals', [
+            'withdrawalRequests' => $withdrawalRequests
+        ]);
+    }
 
 
     public function deposit(StoreDepositRequest $request, Account $account)
