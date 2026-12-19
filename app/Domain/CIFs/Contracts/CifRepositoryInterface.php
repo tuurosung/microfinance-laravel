@@ -1,17 +1,20 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Domain\CIFs\Contracts;
 
+use App\Domain\CIFs\DTOs\CifData;
 use App\Domain\CIFs\Models\Cif;
-use App\DTOs\Cifs\CifData;
 use Illuminate\Database\Eloquent\Collection;
 
 interface CifRepositoryInterface
 {
-    public function create(CifData $cifData): Cif;
-    public function update(Cif $cif, CifData $cifData): bool;
-    public function delete(Cif $cif): bool;
+    public function create(CifData $data, string $cifNumber): Cif;
 
 
-    public function allCifs(): Collection;
+    /**
+     * @return Collection<int, Cif>
+     */
+    public function all(): Collection;
 }
