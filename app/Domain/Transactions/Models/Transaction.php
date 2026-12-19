@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 #[Table(timestamps: false)]
-#[Fillable(["reference","debit_account_id", "credit_account_id", "amount_pesewas", "type", "channel", "value_date","posted_by", "idempotency_hash", "integrity_hash"])]
+#[Fillable(["reference","debit_account_id", "credit_account_id", "amount_pesewas", "type", "channel", "value_date","posted_by", "idempotency_hash", "integrity_hash", "narration", "reversal_of"])]
 class Transaction extends Model
 {
 
